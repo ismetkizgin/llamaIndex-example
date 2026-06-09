@@ -1,0 +1,11 @@
+data/
+storage/
+qdrant_storage/
+ollama_data/
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+.vscode/
+.idea/
