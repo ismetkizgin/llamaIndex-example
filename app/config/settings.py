@@ -23,10 +23,15 @@ class Settings(BaseSettings):
         default="http://localhost:11434",
         alias="OLLAMA_BASE_URL",
     )
-    ollama_llm_model: str = Field(default="llama3.1", alias="OLLAMA_LLM_MODEL")
+    ollama_llm_model: str = Field(default="llama3.2:3b", alias="OLLAMA_LLM_MODEL")
     ollama_embedding_model: str = Field(
         default="nomic-embed-text",
         alias="OLLAMA_EMBEDDING_MODEL",
+    )
+    ollama_num_ctx: int = Field(
+        default=2048,
+        alias="OLLAMA_NUM_CTX",
+        description="Context window — lower values use less RAM in Docker",
     )
 
     # Qdrant

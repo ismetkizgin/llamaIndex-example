@@ -182,6 +182,9 @@ class ConsoleChatApp:
         category_label = self._category or "tümü"
         self._print(f"⏳ Düşünüyorum... (kategori: {category_label})")
 
+        if not self._check_deps():
+            return
+
         try:
             response = run_query(
                 self._index,
@@ -190,6 +193,23 @@ class ConsoleChatApp:
             )
             self._print_response(response)
         except Exception as exc:
+            err = str(exc).lower()
+            if "not found" in err and "pull" in err:
+                self._print(
+                    "\n❌ Ollama modeli bulunamadı. Modelleri indirin:\n"
+                    "   ./scripts/pull-models.sh\n"
+                )
+                return
+            if "killed" in err or "terminated" in err:
+                self._print(
+                    "\n❌ LLM bellek yetersizliği (OOM). Docker RAM'i yetmiyor.\n"
+                    "   Çözümler:\n"
+                    "   1. Daha küçük model: .env → OLLAMA_LLM_MODEL=llama3.2:3b\n"
+                    "      docker exec corporate-rag-ollama ollama pull llama3.2:3b\n"
+                    "   2. Docker Desktop → Settings → Resources → Memory ≥ 8 GB\n"
+                    "   3. .env → OLLAMA_NUM_CTX=1024 ve FINAL_TOP_K=2\n"
+                )
+                return
             self._print(f"\n❌ Hata: {exc}\n")
             logger.exception("Query failed")
 

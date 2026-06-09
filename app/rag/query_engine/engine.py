@@ -23,12 +23,14 @@ logger = logging.getLogger(__name__)
 
 
 def get_llm() -> Ollama:
-    """Local LLM served by Ollama (default: llama3.1)."""
+    """Local LLM served by Ollama. num_ctx is capped to reduce Docker RAM usage."""
     return Ollama(
         model=settings.ollama_llm_model,
         base_url=settings.ollama_base_url,
-        request_timeout=180.0,
+        request_timeout=300.0,
         temperature=0.1,
+        context_window=settings.ollama_num_ctx,
+        additional_kwargs={"num_ctx": settings.ollama_num_ctx},
     )
 
 
@@ -122,9 +124,10 @@ def run_query(
     # --- LLM: context assembled from reranked nodes, answer generated here ---
     llm_start = time.perf_counter()
     llm = get_llm()
+    # SIMPLE_SUMMARIZE: tek LLM çağrısı — Docker'da bellek dostu (COMPACT refine döngüsü kullanır)
     synthesizer = get_response_synthesizer(
         llm=llm,
-        response_mode=ResponseMode.COMPACT,
+        response_mode=ResponseMode.SIMPLE_SUMMARIZE,
     )
     response = synthesizer.synthesize(question, nodes=reranked_nodes)
     llm_elapsed = time.perf_counter() - llm_start

@@ -16,7 +16,7 @@ Bu proje, kurumsal dokümanlar üzerinde çalışan lokal bir bilgi asistanı su
 4. Kullanıcı sorusu geldiğinde vektör araması, skor tabanlı reranking ve Ollama LLM ile yanıt üretilir.
 5. Yanıtla birlikte kullanılan kaynak dosyalar `sources` alanında döndürülür.
 
-**Teknoloji stack:** Python 3.12 · LlamaIndex · Ollama (`llama3.1` + `nomic-embed-text`) · Qdrant
+**Teknoloji stack:** Python 3.12 · LlamaIndex · Ollama (`llama3.2:3b` + `nomic-embed-text`) · Qdrant
 
 ---
 
@@ -88,7 +88,7 @@ chmod +x scripts/pull-models.sh
 Manuel indirmek isterseniz:
 
 ```bash
-docker exec corporate-rag-ollama ollama pull llama3.1
+docker exec corporate-rag-ollama ollama pull llama3.2:3b
 docker exec corporate-rag-ollama ollama pull nomic-embed-text
 ```
 
@@ -138,8 +138,9 @@ cp .env.example .env
 | Değişken | Açıklama | Varsayılan |
 |----------|----------|------------|
 | `OLLAMA_BASE_URL` | Ollama API adresi | `http://localhost:11434` |
-| `OLLAMA_LLM_MODEL` | LLM modeli | `llama3.1` |
+| `OLLAMA_LLM_MODEL` | LLM modeli | `llama3.2:3b` |
 | `OLLAMA_EMBEDDING_MODEL` | Embedding modeli | `nomic-embed-text` |
+| `OLLAMA_NUM_CTX` | Bağlam penceresi (RAM kullanımı) | `2048` |
 | `QDRANT_HOST` | Qdrant host | `localhost` |
 | `QDRANT_PORT` | Qdrant port | `6333` |
 | `QDRANT_COLLECTION_NAME` | Koleksiyon adı | `corporate_rag` |
@@ -147,7 +148,9 @@ cp .env.example .env
 | `CHUNK_SIZE` | Chunk boyutu | `512` |
 | `CHUNK_OVERLAP` | Chunk örtüşmesi | `50` |
 | `SIMILARITY_TOP_K` | İlk retrieval aday sayısı | `20` |
-| `FINAL_TOP_K` | Rerank sonrası LLM'e giden chunk sayısı | `5` |
+| `FINAL_TOP_K` | Rerank sonrası LLM'e giden chunk sayısı | `3` |
+
+> **Docker bellek notu:** `llama3.1` (~5 GB) Docker'da OOM hatasına yol açabilir. Varsayılan `llama3.2:3b` (~2 GB) Docker Desktop için önerilir. Daha güçlü makinede `llama3.1` kullanılabilir.
 
 ---
 
@@ -290,6 +293,18 @@ Answer with Sources
 ### Reranker tasarımı
 
 Mevcut `ScoreReranker` bulut servisi kullanmadan skor sıralaması yapar. Modül ayrı tutulmuştur; ileride `bge-reranker` gibi lokal bir cross-encoder modeli `build_reranker()` factory'sine eklenebilir.
+
+---
+
+## Sorun Giderme
+
+### `llama-server process has terminated: signal: killed`
+
+Docker'da RAM yetersizliği (OOM). Çözümler:
+
+1. `.env` içinde daha küçük model kullanın: `OLLAMA_LLM_MODEL=llama3.2:3b`
+2. Docker Desktop → Settings → Resources → Memory en az **8 GB**
+3. Bağlamı küçültün: `OLLAMA_NUM_CTX=1024`, `FINAL_TOP_K=2`
 
 ---
 

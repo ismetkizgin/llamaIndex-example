@@ -1,31 +1,68 @@
 """Pre-flight checks for Ollama and Qdrant before indexing or chat."""
 
+import json
 import urllib.error
 import urllib.request
 
 from app.config import settings
 
 
-def check_ollama() -> tuple[bool, str]:
-    """Return (ok, message) for Ollama connectivity."""
+def _fetch_ollama_models() -> list[str] | None:
+    """Return installed Ollama model names, or None if Ollama is unreachable."""
     url = f"{settings.ollama_base_url.rstrip('/')}/api/tags"
     try:
         with urllib.request.urlopen(url, timeout=5) as response:
-            if response.status == 200:
-                return True, "Ollama çalışıyor."
-    except urllib.error.URLError:
-        pass
-    except Exception as exc:
-        return False, f"Ollama kontrolü başarısız: {exc}"
+            if response.status != 200:
+                return None
+            data = json.loads(response.read().decode())
+            return [m.get("name", "") for m in data.get("models", [])]
+    except Exception:
+        return None
 
-    return False, (
-        "Ollama'ya bağlanılamıyor.\n"
-        "   1. Container'ı başlatın: docker compose up -d ollama\n"
-        "   2. Modelleri indirin: ./scripts/pull-models.sh\n"
-        "      veya:\n"
-        "      docker exec corporate-rag-ollama ollama pull llama3.1\n"
-        "      docker exec corporate-rag-ollama ollama pull nomic-embed-text"
-    )
+
+def _is_model_installed(required: str, installed: list[str]) -> bool:
+    """
+    Check whether a required model is available in Ollama.
+
+    Handles names like 'llama3.2:3b' (colon is part of model name)
+    and 'nomic-embed-text' matching 'nomic-embed-text:latest'.
+    """
+    for name in installed:
+        if name == required:
+            return True
+        if name.startswith(f"{required}:"):
+            return True
+        # e.g. required=nomic-embed-text, installed=nomic-embed-text:latest
+        if name.endswith(":latest") and name.removesuffix(":latest") == required:
+            return True
+    return False
+
+
+def check_ollama() -> tuple[bool, str]:
+    """Return (ok, message) for Ollama connectivity and required models."""
+    models = _fetch_ollama_models()
+    if models is None:
+        return False, (
+            "Ollama'ya bağlanılamıyor.\n"
+            "   1. Container'ı başlatın: docker compose up -d ollama\n"
+            "   2. Modelleri indirin: ./scripts/pull-models.sh"
+        )
+
+    required = [settings.ollama_llm_model, settings.ollama_embedding_model]
+    missing = [m for m in required if not _is_model_installed(m, models)]
+
+    if missing:
+        lines = "\n".join(
+            f"      docker exec corporate-rag-ollama ollama pull {m}" for m in missing
+        )
+        return False, (
+            f"Eksik Ollama modelleri: {', '.join(missing)}\n"
+            "   Hızlı çözüm: ./scripts/pull-models.sh\n"
+            "   veya:\n"
+            f"{lines}"
+        )
+
+    return True, "Ollama çalışıyor ve modeller hazır."
 
 
 def check_qdrant() -> tuple[bool, str]:
